@@ -31,7 +31,7 @@ namespace ReferralManagement.Models
     public class UpdateReferralStatusRequest
     {
         public int ReferralId { get; set; }
-    public string NewStatus { get; set; } // Verified, Interview Scheduled, Confirmed, Rejected
+    public string? NewStatus { get; set; } // Verified, Interview Scheduled, Confirmed, Rejected
         public DateTime? InterviewDateTime { get; set; }
     }
 

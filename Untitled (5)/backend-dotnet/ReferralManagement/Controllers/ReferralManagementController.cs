@@ -29,7 +29,8 @@ namespace ReferralManagement.Controllers
         [HttpPost("update-status")]
         public async Task<IActionResult> UpdateStatus([FromBody] UpdateStatusRequest req)
         {
-            var referral = await _context.Referrals.FindAsync(req.ReferralId);
+            Console.WriteLine($"[UpdateStatus] Received: ReferralId={req.ReferralId}, NewStatus={req.NewStatus}, InterviewDateTime={req.InterviewDateTime}");
+            var referral = await _context.Referrals.Include(r => r.Job).Include(r => r.Employee).FirstOrDefaultAsync(r => r.Id == req.ReferralId);
             if (referral == null) return NotFound("Referral not found");
             // Sequential status logic
             var allowed = new Dictionary<string, string> {
@@ -37,35 +38,86 @@ namespace ReferralManagement.Controllers
                 { "Verified", "Interview Scheduled" },
                 { "Interview Scheduled", "Confirmed" }
             };
-            if (!allowed.ContainsKey(referral.Status) || allowed[referral.Status] != req.NewStatus)
+            var currentStatus = referral.Status ?? string.Empty;
+            if (!allowed.TryGetValue(currentStatus, out var expected) || expected != (req.NewStatus ?? string.Empty))
                 return BadRequest("Invalid status transition");
             referral.Status = req.NewStatus;
             referral.InterviewDateTime = req.InterviewDateTime;
             await _context.SaveChangesAsync();
-            // If confirmed, send email to candidate
-            if (req.NewStatus == "Confirmed")
+            int emailsSent = 0;
+            try
             {
-                await SendEmailAsync(referral.CandidateEmail, "Congratulations – You have been confirmed!",
-                    $"Dear {referral.CandidateName}, You have been confirmed for the role at our company.");
-                // Add earning
-                var earning = new Earning {
-                    ReferralId = referral.Id,
-                    Amount = referral.Job.ReferralBonus,
-                    Date = DateTime.Now
-                };
-                _context.Earnings.Add(earning);
-                await _context.SaveChangesAsync();
+                if (req.NewStatus == "Verified")
+                {
+                    var subject = "Your referral has been verified";
+                    var body = $"Dear {referral.CandidateName},\n\nWe have verified your referral for the position '{referral.Job?.Title ?? "the advertised role"}'. We will contact you with further updates.\n\nBest regards,\nRecruitment Team";
+                    if (!string.IsNullOrEmpty(referral.CandidateEmail))
+                    {
+                        await SendEmailAsync(referral.CandidateEmail, subject, body);
+                        emailsSent++;
+                        Console.WriteLine($"[UpdateStatus] Sent interview email to candidate {referral.CandidateEmail}");
+                    }
+                }
+
+                if (req.NewStatus == "Interview Scheduled" && req.InterviewDateTime.HasValue)
+                {
+                    var when = req.InterviewDateTime.Value.ToLocalTime().ToString("f");
+                    var subject = "Interview Scheduled";
+                    var body = $"Dear {referral.CandidateName},\n\nYour interview has been scheduled for {when}. Please be prepared and reach out if you require any accommodations.\n\nBest regards,\nRecruitment Team";
+                    if (!string.IsNullOrEmpty(referral.CandidateEmail))
+                    {
+                        await SendEmailAsync(referral.CandidateEmail, subject, body);
+                        emailsSent++;
+                    }
+
+                    // Notify the employee who referred the candidate
+                    var employeeEmail = referral.Employee?.Email;
+                    var employeeName = referral.Employee?.Name ?? "";
+                    if (!string.IsNullOrEmpty(employeeEmail))
+                    {
+                        var empSubject = $"Interview Scheduled for {referral.CandidateName}";
+                        var empBody = $"Dear {employeeName},\n\nAn interview for your referred candidate {referral.CandidateName} has been scheduled for {when}. We wanted to keep you informed.\n\nBest regards,\nRecruitment Team";
+                        await SendEmailAsync(employeeEmail, empSubject, empBody);
+                        emailsSent++;
+                        Console.WriteLine($"[UpdateStatus] Sent interview email to employee {employeeEmail}");
+                    }
+                }
+
+                if (req.NewStatus == "Confirmed")
+                {
+                    var subject = "Congratulations — Your Referral Is Confirmed";
+                    var body = $"Dear {referral.CandidateName},\n\nCongratulations! Your referral for '{referral.Job?.Title ?? "the role"}' has been confirmed. Our team will contact you with onboarding details.\n\nWarm regards,\nRecruitment Team";
+                    if (!string.IsNullOrEmpty(referral.CandidateEmail))
+                    {
+                        await SendEmailAsync(referral.CandidateEmail, subject, body);
+                        emailsSent++;
+                    }
+
+                    var earning = new Earning {
+                        ReferralId = referral.Id,
+                        Amount = referral.Job?.ReferralBonus ?? 0,
+                        Date = DateTime.Now
+                    };
+                    _context.Earnings.Add(earning);
+                    await _context.SaveChangesAsync();
+                }
             }
-            return Ok(new { success = true });
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[UpdateStatus] Email sending error: {ex}");
+            }
+
+            return Ok(new { success = true, emailsSent = emailsSent, scheduledAt = referral.InterviewDateTime?.ToString("o") });
         }
 
         // GET: api/referral-management/search-referrals
         [HttpGet("search-referrals")]
         public async Task<IActionResult> SearchReferrals(string employeeName)
         {
+            var searchName = employeeName ?? string.Empty;
             var referrals = await _context.Referrals
                 .Include(r => r.Employee)
-                .Where(r => r.Employee.Name.Contains(employeeName))
+                .Where(r => r.Employee != null && r.Employee.Name != null && r.Employee.Name.Contains(searchName))
                 .ToListAsync();
             return Ok(referrals);
         }
@@ -86,7 +138,7 @@ namespace ReferralManagement.Controllers
     public class UpdateStatusRequest
     {
         public int ReferralId { get; set; }
-        public string NewStatus { get; set; }
+        public string? NewStatus { get; set; }
         public DateTime? InterviewDateTime { get; set; }
     }
 }

@@ -126,7 +126,8 @@ namespace ReferralManagement.Controllers
         [HttpPost("update-referral-status")]
         public async Task<IActionResult> UpdateReferralStatus([FromBody] UpdateReferralStatusRequest request)
         {
-            var referral = await _context.Referrals.Include(r => r.Job).FirstOrDefaultAsync(r => r.Id == request.ReferralId);
+            var referral = await _context.Referrals.Include(r => r.Job).Include(r => r.Employee).FirstOrDefaultAsync(r => r.Id == request.ReferralId);
+            Console.WriteLine($"[UpdateReferralStatus] Received: ReferralId={request.ReferralId}, NewStatus={request.NewStatus}, InterviewDateTime={request.InterviewDateTime}");
             if (referral == null)
                 return NotFound(new { error = "Referral not found" });
             // Sequential status logic
@@ -146,37 +147,84 @@ namespace ReferralManagement.Controllers
             {
                 return BadRequest(new { error = "Cannot cancel a confirmed referral." });
             }
-            if (!allowed.ContainsKey(referral.Status) || allowed[referral.Status] != request.NewStatus)
+            var currentStatus = referral.Status ?? string.Empty;
+            if (!allowed.TryGetValue(currentStatus, out var expected) || expected != (request.NewStatus ?? string.Empty))
                 return BadRequest(new { error = "Invalid status transition" });
             referral.Status = request.NewStatus;
             referral.InterviewDateTime = request.InterviewDateTime;
             await _context.SaveChangesAsync();
-            // If confirmed, send email to candidate
-            if (request.NewStatus == "Confirmed")
+            // Send professional emails for status transitions
+            int emailsSent = 0;
+            try
             {
-                await SendEmailAsync(referral.CandidateEmail, "Congratulations – You have been confirmed!",
-                    $"Dear {referral.CandidateName}, You have been confirmed for the role at our company.");
-                // Add earning
-                decimal bonus = 0;
-                if (referral.Job != null && referral.Job.ReferralBonus > 0)
+                if (request.NewStatus == "Verified")
                 {
-                    bonus = referral.Job.ReferralBonus;
+                    var subject = "Your referral has been verified";
+                    var body = $"Dear {referral.CandidateName},\n\nWe are pleased to inform you that your referral for the position '{referral.Job?.Title ?? "the advertised role"}' has been verified by our team.\n\nThank you for your interest. We will contact you with next steps if applicable.\n\nBest regards,\nHR Team";
+                    if (!string.IsNullOrEmpty(referral.CandidateEmail))
+                    {
+                        await SendEmailAsync(referral.CandidateEmail, subject, body);
+                        emailsSent++;
+                    }
                 }
-                else
+
+                if (request.NewStatus == "Interview Scheduled" && referral.InterviewDateTime.HasValue)
                 {
-                    // Optionally log or handle missing bonus
-                    // Console.WriteLine($"Warning: Referral {referral.Id} has no valid ReferralBonus.");
+                    var subject = "Interview Scheduled";
+                    var when = referral.InterviewDateTime.Value.ToLocalTime().ToString("f");
+                    var body = $"Dear {referral.CandidateName},\n\nYour interview has been scheduled for {when}. Please arrive 10 minutes early and bring any requested documents.\n\nIf you need to reschedule, please contact us.\n\nBest regards,\nHR Team";
+                    if (!string.IsNullOrEmpty(referral.CandidateEmail))
+                    {
+                        await SendEmailAsync(referral.CandidateEmail, subject, body);
+                        emailsSent++;
+                        Console.WriteLine($"[UpdateReferralStatus] Sent interview email to candidate {referral.CandidateEmail}");
+                    }
+
+                    // Also notify the employee who referred the candidate
+                    var employeeEmail = referral.Employee?.Email;
+                    var employeeName = referral.Employee?.Name ?? "";
+                    if (!string.IsNullOrEmpty(employeeEmail))
+                    {
+                        var empSubject = $"Interview Scheduled for {referral.CandidateName}";
+                        var empBody = $"Dear {employeeName},\n\nAn interview for your referred candidate {referral.CandidateName} has been scheduled for {when}. We wanted to keep you informed for your convenience.\n\nBest regards,\nHR Team";
+                        await SendEmailAsync(employeeEmail, empSubject, empBody);
+                        emailsSent++;
+                        Console.WriteLine($"[UpdateReferralStatus] Sent interview email to employee {employeeEmail}");
+                    }
                 }
-                var earning = new Earning {
-                    ReferralId = referral.Id,
-                    Amount = bonus,
-                    Date = DateTime.Now,
-                    EmployeeId = referral.EmployeeId
-                };
-                _context.Earnings.Add(earning);
-                await _context.SaveChangesAsync();
+
+                if (request.NewStatus == "Confirmed")
+                {
+                    var subject = "Congratulations — Your Referral Is Confirmed";
+                    var body = $"Dear {referral.CandidateName},\n\nCongratulations! We are delighted to confirm your referral for the position '{referral.Job?.Title ?? "the role"}'.\n\nStart Date: {DateTime.Now.ToString("D")}\nDetails: Our HR representative will reach out with onboarding next steps and documentation.\n\nWelcome aboard and best wishes,\nHR Team";
+                    if (!string.IsNullOrEmpty(referral.CandidateEmail))
+                    {
+                        await SendEmailAsync(referral.CandidateEmail, subject, body);
+                        emailsSent++;
+                    }
+
+                    // Add earning
+                    decimal bonus = 0;
+                    if (referral.Job != null && referral.Job.ReferralBonus > 0)
+                    {
+                        bonus = referral.Job.ReferralBonus;
+                    }
+                    var earning = new Earning {
+                        ReferralId = referral.Id,
+                        Amount = bonus,
+                        Date = DateTime.Now,
+                        EmployeeId = referral.EmployeeId
+                    };
+                    _context.Earnings.Add(earning);
+                    await _context.SaveChangesAsync();
+                }
             }
-            return Ok(new { success = true });
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[UpdateReferralStatus] Email sending error: {ex}");
+            }
+
+            return Ok(new { success = true, emailsSent = emailsSent, scheduledAt = referral.InterviewDateTime?.ToString("o") });
         }
 
         // POST: api/hr/set-referral-limit

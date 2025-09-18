@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("ReferralManagement")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+ec6aee95a48a77f0c7eeea633a361ca3f9da9cb1")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+8014e44de5f1c57ae2b99bb094209452b70be89e")]
 [assembly: System.Reflection.AssemblyProductAttribute("ReferralManagement")]
 [assembly: System.Reflection.AssemblyTitleAttribute("ReferralManagement")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

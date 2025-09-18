@@ -194,11 +194,21 @@ export function HRDashboard({ user, onLogout, onUserUpdate, jobs, setJobs, refer
     try {
       setLoading(true);
       let interviewDT = undefined;
-      if (newStatus === "interviewed" && interviewDateTime) {
+      // If the new status involves scheduling an interview, send the chosen datetime.
+      if (newStatus && newStatus.toString().toLowerCase().includes("interview") && interviewDateTime) {
         interviewDT = interviewDateTime;
       }
-      await api.updateReferralStatus(referralId, newStatus, interviewDT);
-      toast.success(`Status updated to ${newStatus}`);
+      const res = await api.updateReferralStatus(referralId, newStatus, interviewDT);
+      if (res && typeof res.emailsSent !== 'undefined' && res.emailsSent > 0) {
+        if (res.scheduledAt) {
+          const scheduled = new Date(res.scheduledAt).toLocaleString();
+          toast.success(`Status updated to ${newStatus}. All email(s) sent. Interview scheduled for ${scheduled}.`);
+        } else {
+          toast.success(`Status updated to ${newStatus}. All email(s) sent.`);
+        }
+      } else {
+        toast.success(`Status updated to ${newStatus}`);
+      }
       setSelectedReferral(null);
       setInterviewDateTime("");
       fetchAll();

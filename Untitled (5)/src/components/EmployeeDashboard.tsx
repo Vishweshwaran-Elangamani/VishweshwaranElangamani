@@ -100,6 +100,21 @@ export function EmployeeDashboard({
   const userLimit = referralLimits[currentUser?.id] ?? 5;
   // Debug: log the userLimit value
   console.log('EmployeeDashboard userLimit:', userLimit);
+
+  // Small UI helpers / derived values to make the page feel populated
+  const getInitials = (name?: string) =>
+    (name || '')
+      .split(' ')
+      .filter(Boolean)
+      .map(n => n[0])
+      .slice(0, 2)
+      .join('')
+      .toUpperCase();
+
+  const confirmedCount = userReferrals.filter(r => (r.status || '').toLowerCase() === 'confirmed').length;
+  const recentActivity = userReferrals.slice(-3).reverse(); // last 3 referrals
+  const recentJobs = (jobs || []).slice(0, 3);
+
   interface Referral {
     id: number | string;
     employeeId: number | string;
@@ -310,6 +325,105 @@ export function EmployeeDashboard({
           </header>
 
           <div className="p-6">
+            {/* Hero + stats to engage the UI even when specific sections are sparse */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+              <Card className="flex items-center gap-4 p-4 md:col-span-1">
+                <div className="h-16 w-16 rounded-full bg-primary text-white flex items-center justify-center text-xl font-bold">
+                  {getInitials(currentUser?.name)}
+                </div>
+                <div>
+                  <h3 className="text-lg font-semibold">{currentUser?.name}</h3>
+                  <p className="text-sm text-muted-foreground">
+                    {currentUser?.role} {currentUser?.designation ? `• ${currentUser.designation}` : ''}
+                  </p>
+                  <p className="text-sm text-muted-foreground">
+                    {currentUser?.project ?? 'No project'} — {currentUser?.workplace ?? 'No workplace'}
+                  </p>
+                  <p className="text-sm text-muted-foreground">{currentUser?.email}</p>
+                </div>
+              </Card>
+
+              <div className="md:col-span-2 grid grid-cols-3 gap-4">
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Referrals</CardTitle>
+                    <CardDescription>Submitted</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="text-2xl font-bold">{userReferrals.length}</div>
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Confirmed</CardTitle>
+                    <CardDescription>Verified hires</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="text-2xl font-bold">{confirmedCount}</div>
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Earnings</CardTitle>
+                    <CardDescription>Referral payouts</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="text-2xl font-bold">${totalEarnings}</div>
+                  </CardContent>
+                </Card>
+              </div>
+            </div>
+
+            {/* Two-column area: Recent activity + Popular jobs */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Recent Activity</CardTitle>
+                  <CardDescription>Latest referrals and status</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  {recentActivity.length > 0 ? recentActivity.map(r => (
+                    <div key={r.id} className="flex items-center justify-between">
+                      <div>
+                        <div className="font-medium">{r.candidateName}</div>
+                        <div className="text-sm text-muted-foreground">{r.currentCompany} — { (data.jobs as Job[]).find(j => j.id === r.jobId)?.title ?? 'Job' }</div>
+                      </div>
+                      <div className="text-sm">
+                        <Badge className={getStatusColor(r.status)}>{r.status}</Badge>
+                      </div>
+                    </div>
+                  )) : (
+                    <p className="text-sm text-muted-foreground">No recent activity. Submit referrals to get started.</p>
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle>Popular Jobs</CardTitle>
+                  <CardDescription>Quick apply / refer</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  {recentJobs.length > 0 ? recentJobs.map(j => (
+                    <div key={j.id} className="flex items-center justify-between">
+                      <div>
+                        <div className="font-medium">{j.title}</div>
+                        <div className="text-sm text-muted-foreground">${j.referralBonus ?? 0} bonus</div>
+                      </div>
+                      <div>
+                        <Button size="sm" onClick={() => setSelectedJob(j)}>Refer</Button>
+                      </div>
+                    </div>
+                  )) : (
+                    <p className="text-sm text-muted-foreground">No jobs available right now.</p>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* existing per-view content continues below */}
             {activeView === 'profile' && (
               <Card>
                 <CardHeader>
