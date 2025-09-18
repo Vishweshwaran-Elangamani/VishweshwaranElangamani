@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 
 
 type LoginProps = {
-  onLogin: (email: string, password: string) => Promise<void>;
+  onLogin: (email: string, password: string, remember: boolean) => Promise<void>;
 };
 
 export function Login({ onLogin }: LoginProps) {
@@ -12,11 +12,13 @@ export function Login({ onLogin }: LoginProps) {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
 
+  const [remember, setRemember] = useState(false);
+
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setLoading(true);
     try {
-      await onLogin(email, password);
+      await onLogin(email, password, remember);
     } finally {
       setLoading(false);
     }
@@ -26,8 +28,8 @@ export function Login({ onLogin }: LoginProps) {
     <div className="min-h-screen flex items-center justify-center p-4 bg-gray-50">
       <div className="w-full max-w-md border border-gray-300 bg-white p-8">
         <div className="text-center mb-8">
-          <div className="mx-auto mb-4 w-16 h-16 border-2 border-gray-400 flex items-center justify-center">
-            <span className="text-gray-600">LOGO</span>
+          <div className="mx-auto mb-4 w-24 h-12 flex items-center justify-center">
+            <span className="text-2xl font-bold text-gray-800">RELREF</span>
           </div>
           <h1 className="text-xl text-gray-800 mb-2">Referral Management System</h1>
           <p className="text-gray-600">Sign in to access your dashboard</p>
@@ -62,6 +64,10 @@ export function Login({ onLogin }: LoginProps) {
           >
             {loading ? 'Signing In...' : 'Sign In'}
           </button>
+          <div className="flex items-center gap-2 mt-2">
+            <input id="remember" type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+            <label htmlFor="remember" className="text-sm text-gray-700">Remember me</label>
+          </div>
         </form>
         <div className="mt-8 p-4 border border-gray-300 bg-gray-50">
           <p className="text-sm text-gray-600 mb-2">Demo Credentials:</p>

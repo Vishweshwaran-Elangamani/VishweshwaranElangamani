@@ -4,6 +4,7 @@ using ReferralManagement.Models;
 using Microsoft.EntityFrameworkCore;
 using System.Net.Mail;
 using System.Net;
+using ReferralManagement.Services;
 
 namespace ReferralManagement.Controllers
 {
@@ -12,9 +13,11 @@ namespace ReferralManagement.Controllers
     public class ReferralManagementController : ControllerBase
     {
         private readonly ReferralDbContext _context;
-        public ReferralManagementController(ReferralDbContext context)
+        private readonly EmailService _emailService;
+        public ReferralManagementController(ReferralDbContext context, EmailService emailService)
         {
             _context = context;
+            _emailService = emailService;
         }
 
         // GET: api/referral-management/referrals
@@ -53,7 +56,7 @@ namespace ReferralManagement.Controllers
                     var body = $"Dear {referral.CandidateName},\n\nWe have verified your referral for the position '{referral.Job?.Title ?? "the advertised role"}'. We will contact you with further updates.\n\nBest regards,\nRecruitment Team";
                     if (!string.IsNullOrEmpty(referral.CandidateEmail))
                     {
-                        await SendEmailAsync(referral.CandidateEmail, subject, body);
+                        await _emailService.SendEmailAsync(referral.CandidateEmail, subject, body);
                         emailsSent++;
                         Console.WriteLine($"[UpdateStatus] Sent interview email to candidate {referral.CandidateEmail}");
                     }
@@ -66,7 +69,7 @@ namespace ReferralManagement.Controllers
                     var body = $"Dear {referral.CandidateName},\n\nYour interview has been scheduled for {when}. Please be prepared and reach out if you require any accommodations.\n\nBest regards,\nRecruitment Team";
                     if (!string.IsNullOrEmpty(referral.CandidateEmail))
                     {
-                        await SendEmailAsync(referral.CandidateEmail, subject, body);
+                        await _emailService.SendEmailAsync(referral.CandidateEmail, subject, body);
                         emailsSent++;
                     }
 
@@ -77,7 +80,7 @@ namespace ReferralManagement.Controllers
                     {
                         var empSubject = $"Interview Scheduled for {referral.CandidateName}";
                         var empBody = $"Dear {employeeName},\n\nAn interview for your referred candidate {referral.CandidateName} has been scheduled for {when}. We wanted to keep you informed.\n\nBest regards,\nRecruitment Team";
-                        await SendEmailAsync(employeeEmail, empSubject, empBody);
+                        await _emailService.SendEmailAsync(employeeEmail, empSubject, empBody);
                         emailsSent++;
                         Console.WriteLine($"[UpdateStatus] Sent interview email to employee {employeeEmail}");
                     }
@@ -89,7 +92,7 @@ namespace ReferralManagement.Controllers
                     var body = $"Dear {referral.CandidateName},\n\nCongratulations! Your referral for '{referral.Job?.Title ?? "the role"}' has been confirmed. Our team will contact you with onboarding details.\n\nWarm regards,\nRecruitment Team";
                     if (!string.IsNullOrEmpty(referral.CandidateEmail))
                     {
-                        await SendEmailAsync(referral.CandidateEmail, subject, body);
+                        await _emailService.SendEmailAsync(referral.CandidateEmail, subject, body);
                         emailsSent++;
                     }
 
@@ -120,6 +123,22 @@ namespace ReferralManagement.Controllers
                 .Where(r => r.Employee != null && r.Employee.Name != null && r.Employee.Name.Contains(searchName))
                 .ToListAsync();
             return Ok(referrals);
+        }
+
+        // GET: api/referral-management/send-test-email
+        [HttpGet("send-test-email")]
+        public async Task<IActionResult> SendTestEmail(string to, string? subject = "Test Email", string? body = "This is a test email from ReferralManagement API")
+        {
+            try
+            {
+                await _emailService.SendEmailAsync(to, subject ?? "Test Email", body ?? "Test body");
+                return Ok(new { success = true, to, subject });
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[SendTestEmail] Error: {ex}");
+                return StatusCode(500, new { success = false, error = ex.Message });
+            }
         }
 
         private async Task SendEmailAsync(string to, string subject, string body)

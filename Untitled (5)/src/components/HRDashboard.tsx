@@ -144,12 +144,38 @@ export function HRDashboard({ user, onLogout, onUserUpdate, jobs, setJobs, refer
 
   const handleJobSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    // Validation rules:
+    // - title: required, max 50 chars
+    // - description: optional, max 500 chars
+    // - referralBonus: required number, 0 <= bonus < 5_000_000
+    if (!jobForm.title || jobForm.title.trim().length === 0) {
+      toast.error('Job title is required');
+      return;
+    }
+    if (jobForm.title.length > 50) {
+      toast.error('Job title must be at most 50 characters');
+      return;
+    }
+    if (jobForm.description && jobForm.description.length > 500) {
+      toast.error('Job description must be at most 500 characters');
+      return;
+    }
+    const bonus = parseInt(jobForm.referralBonus || '0');
+    if (isNaN(bonus) || bonus < 0) {
+      toast.error('Referral bonus must be a non-negative number');
+      return;
+    }
+    if (bonus >= 5000000) {
+      toast.error('Referral bonus must be less than 5,000,000');
+      return;
+    }
+
     try {
       setLoading(true);
       const payload = {
-        title: jobForm.title,
+        title: jobForm.title.trim(),
         description: jobForm.description,
-        referralBonus: parseInt(jobForm.referralBonus),
+        referralBonus: bonus,
         CreatedBy: user?.id ?? 4 // fallback to demo HR user if user.id is missing
       };
       await api.createJob(payload);
@@ -182,6 +208,14 @@ export function HRDashboard({ user, onLogout, onUserUpdate, jobs, setJobs, refer
       (r: any) => r.employeeId === parseInt(limitForm.employeeId)
     ).length;
     const newLimit = parseInt(limitForm.limit);
+    if (isNaN(newLimit) || newLimit < 0) {
+      toast.error('Limit must be a non-negative integer');
+      return;
+    }
+    if (newLimit > 20) {
+      toast.error('Limit cannot exceed 20');
+      return;
+    }
     if (newLimit < currentUsed) {
       toast.error(
         `Cannot set limit below ${currentUsed}. Employee has already made ${currentUsed} referrals.`
@@ -251,7 +285,6 @@ export function HRDashboard({ user, onLogout, onUserUpdate, jobs, setJobs, refer
       );
       const updatedUser = { ...user, password: passwordForm.new, firstLogin: false };
       onUserUpdate(updatedUser);
-      localStorage.setItem('currentUser', JSON.stringify(updatedUser));
       toast.success("Password updated successfully!");
       setPasswordForm({ current: "", new: "", confirm: "" });
       setIsPasswordDialogOpen(false);
@@ -403,7 +436,7 @@ export function HRDashboard({ user, onLogout, onUserUpdate, jobs, setJobs, refer
                         />
                       </div>
                       <div>
-                        <Label htmlFor="referralBonus">Referral Bonus Amount ($)</Label>
+                        <Label htmlFor="referralBonus">Referral Bonus Amount (₹)</Label>
                         <Input
                           id="referralBonus"
                           type="number"
@@ -430,7 +463,7 @@ export function HRDashboard({ user, onLogout, onUserUpdate, jobs, setJobs, refer
                               <div className="font-semibold truncate">{job.title}</div>
                               <div className="text-sm muted-text truncate">{job.description}</div>
                             </div>
-                            <div className="text-sm muted-text mr-4">Bonus: ${job.referralBonus}</div>
+                            <div className="text-sm muted-text mr-4">Bonus: ₹{job.referralBonus}</div>
                             <div>
                               <Button
                                 variant="destructive"

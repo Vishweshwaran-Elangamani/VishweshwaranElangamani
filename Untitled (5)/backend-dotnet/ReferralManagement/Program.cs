@@ -23,6 +23,8 @@ builder.Services.AddDbContext<ReferralManagement.Data.ReferralDbContext>(options
 
 // Add services to the container.
 builder.Services.AddControllersWithViews();
+// Register EmailService for dependency injection
+builder.Services.AddSingleton<ReferralManagement.Services.EmailService>();
 
 var app = builder.Build();
 // Always enable Swagger

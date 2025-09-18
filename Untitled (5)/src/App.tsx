@@ -134,8 +134,14 @@ const initialData = {
 
 export default function App() {
   const [currentUser, setCurrentUser] = useState<User | null>(() => {
-    const stored = localStorage.getItem('currentUser');
-    return stored ? JSON.parse(stored) : null;
+    try {
+      const remember = localStorage.getItem('rememberUser');
+      if (remember !== 'true') return null;
+      const stored = localStorage.getItem('currentUser');
+      return stored ? JSON.parse(stored) : null;
+    } catch {
+      return null;
+    }
   });
 
   const refreshEarnings = async (employeeId: number) => {
@@ -151,13 +157,40 @@ export default function App() {
   const [earnings, setEarnings] = useState<any[]>([]);
   // Fetch all data on mount
   useEffect(() => {
-    refreshJobs();
-    refreshReferrals();
-    refreshUsers();
-    refreshReferralLimits();
-    if (currentUser && currentUser.role === 'Employee') {
-      refreshEarnings(currentUser.id);
-    }
+    (async () => {
+      await refreshJobs();
+      await refreshReferrals();
+      const usersList = await refreshUsers();
+      await refreshReferralLimits();
+      if (currentUser && currentUser.role === 'Employee') {
+        await refreshEarnings(currentUser.id);
+      }
+
+      console.log('App mount currentUser (from state):', currentUser);
+      try {
+        const stored = localStorage.getItem('currentUser');
+        console.log('App mount stored currentUser:', stored);
+        if (stored) {
+          const parsed = JSON.parse(stored) as User;
+          // If server has a matching user but with a different role, keep the
+          // stored role to avoid accidental view switches on reload.
+          const match = (Array.isArray(usersList) && usersList.find((u: any) => u.id === parsed.id || u.email === parsed.email)) || null;
+          if (match && match.role && match.role !== parsed.role) {
+            console.warn('App mount: Stored user role differs from server role. Preserving stored role:', parsed.role, 'server role:', match.role);
+            console.debug('App mount: setting currentUser to stored parsed user to preserve role', parsed);
+            // ensure the in-memory state reflects the stored user
+            setCurrentUser(parsed);
+          }
+          // If no server match found but storage exists, log for debugging repeated refreshes
+          if (!match) {
+            console.warn('App mount: no matching user found on server for stored currentUser', parsed);
+          }
+        }
+      } catch (err) {
+        console.warn('Error validating stored user on mount', err);
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Auto-refresh all data every 2 seconds
@@ -189,34 +222,15 @@ export default function App() {
   const refreshUsers = async () => {
     try {
       const data = await api.getUsers();
+      console.debug('refreshUsers: fetched', Array.isArray(data) ? data.length : typeof data, 'users');
+      // log roles for quick debugging
+      if (Array.isArray(data)) {
+        console.debug('refreshUsers: roles snapshot', data.map((u:any)=>({id:u.id,email:u.email,role:u.role})).slice(0,50));
+      }
       setUsers(data);
-      // If we have a logged-in user, try to replace it with the full record from the server
-      try {
-        // Only use the in-memory `currentUser` when refreshing user details.
-        // Avoid reading from `localStorage` here to prevent re-establishing
-        // a logged-in session after the user explicitly logged out.
-        const stored = currentUser;
-        if (stored) {
-          // Prefer matching by id. Only fall back to email when the role matches
-          // to avoid accidentally replacing an employee with an HR user that
-          // shares the same email (or vice-versa).
-          let fullUser = (Array.isArray(data) && data.find((u: any) => u.id === stored.id)) || null;
-          if (!fullUser) {
-            const byEmail = (Array.isArray(data) && data.find((u: any) => u.email === stored.email)) || null;
-            if (byEmail && byEmail.role === stored.role) {
-              fullUser = byEmail;
-            }
-          }
-          if (fullUser) {
-            // Merge server data into stored user but keep the stored role
-            // to avoid role flips caused by server-side inconsistencies.
-            const merged = { ...fullUser, ...stored, role: stored.role ?? fullUser.role };
-            setCurrentUser(merged as any);
-            localStorage.setItem('currentUser', JSON.stringify(merged));
-          }
-        }
-      } catch {}
+      return data;
     } catch {}
+    return null;
   };
   const refreshReferralLimits = async () => {
     try {
@@ -235,13 +249,29 @@ export default function App() {
   };
 
   // Accepts a user object from Login component
-  const handleLogin = (user: User) => {
+  const handleLogin = (user: User, remember = false) => {
+    console.debug('handleLogin: setting currentUser', user);
+    const stored = localStorage.getItem('currentUser');
+    if (stored) {
+      try {
+        const parsed = JSON.parse(stored) as User;
+        if (parsed.id !== user.id) {
+          console.warn('handleLogin: different user already stored in localStorage', parsed, 'incoming', user);
+        }
+      } catch {}
+    }
     setCurrentUser(user);
     localStorage.setItem('currentUser', JSON.stringify(user));
+    if (remember) {
+      localStorage.setItem('rememberUser', 'true');
+    } else {
+      localStorage.removeItem('rememberUser');
+    }
     toast.success(`Welcome back, ${user.name}!`);
   };
 
   const handleLogout = () => {
+    console.debug('handleLogout: clearing currentUser from state and localStorage');
     setCurrentUser(null);
     localStorage.removeItem('currentUser');
     toast.success('Logged out successfully');
@@ -249,24 +279,43 @@ export default function App() {
 
   const onUserUpdate = (updatedUser: User) => {
     setUsers((prev) => prev.map((u) => u.id === updatedUser.id ? updatedUser : u));
-    setCurrentUser(updatedUser);
-    localStorage.setItem('currentUser', JSON.stringify(updatedUser));
+    // Guard: do not allow a role change via user updates in-place. Keep the
+    // existing role if there's a mismatch to avoid accidental view switches
+    // when other parts of the app write back a different role.
+    setCurrentUser((prev) => {
+      console.debug('onUserUpdate: incoming', updatedUser, 'prev', prev);
+      if (!prev) {
+        console.debug('onUserUpdate: no prev user, writing updatedUser to localStorage');
+        localStorage.setItem('currentUser', JSON.stringify(updatedUser));
+        return updatedUser;
+      }
+      if (updatedUser.role && prev.role && updatedUser.role !== prev.role) {
+        // Prevent blind role flips. Keep previous role and merge other fields.
+        const merged = { ...updatedUser, role: prev.role } as User;
+        console.warn('onUserUpdate: role mismatch detected; preserving previous role', prev.role, 'incoming', updatedUser.role);
+        localStorage.setItem('currentUser', JSON.stringify(merged));
+        return merged;
+      }
+      console.debug('onUserUpdate: updating currentUser and localStorage with', updatedUser);
+      localStorage.setItem('currentUser', JSON.stringify(updatedUser));
+      return updatedUser;
+    });
   };
 
   if (!currentUser) {
     return (
       <div className="min-h-screen bg-background">
-        <Login onLogin={async (email: string, password: string) => {
+        <Login onLogin={async (email: string, password: string, remember: boolean) => {
           try {
             const user = await api.login(email, password);
             // Try to fetch full user record (includes project, designation, workplace)
             try {
               const usersList = await api.getUsers();
               const fullUser = (Array.isArray(usersList) && usersList.find((u: any) => u.id === user.id || u.email === user.email)) || user;
-              handleLogin(fullUser);
+              handleLogin(fullUser, remember);
             } catch {
               // If fetching users fails, fall back to the returned user
-              handleLogin(user);
+              handleLogin(user, remember);
             }
           } catch {
             toast.error('Invalid email or password');

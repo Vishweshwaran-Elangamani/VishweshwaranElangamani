@@ -214,12 +214,34 @@ export function EmployeeDashboard({
     e: ReferralSubmitEvent
   ): Promise<void> => {
     e.preventDefault();
+    // Validation: ensure within limit, resume is provided and is PDF, candidate fields lengths
     if (userReferrals.length >= userLimit) {
       toast.error(`You have reached your referral limit of ${userLimit}`);
       return;
     }
+    if (!referralForm.candidateName || referralForm.candidateName.trim().length === 0) {
+      toast.error('Candidate name is required');
+      return;
+    }
+    if (referralForm.candidateName.length > 100) {
+      toast.error('Candidate name must be at most 100 characters');
+      return;
+    }
+    if (!referralForm.candidateEmail || referralForm.candidateEmail.trim().length === 0) {
+      toast.error('Candidate email is required');
+      return;
+    }
+    if ((referralForm.candidateEmail || '').length > 200) {
+      toast.error('Candidate email must be at most 200 characters');
+      return;
+    }
     if (!referralForm.resume) {
       toast.error('Please upload a PDF resume.');
+      return;
+    }
+    const allowedTypes = ['application/pdf'];
+    if (referralForm.resume && !allowedTypes.includes(referralForm.resume.type)) {
+      toast.error('Resume must be a PDF file');
       return;
     }
     const formData = new FormData();
@@ -352,7 +374,7 @@ export function EmployeeDashboard({
               <div className="metric-label">Confirmed</div>
             </div>
             <div className="metric-widget">
-              <div className="metric-value">${totalEarnings}</div>
+              <div className="metric-value">₹{totalEarnings}</div>
               <div className="metric-label">Earnings</div>
             </div>
 
@@ -413,7 +435,7 @@ export function EmployeeDashboard({
                             <div className="font-medium truncate">{job.title}</div>
                             <div className="text-sm text-muted-foreground truncate">{job.description}</div>
                           </div>
-                          <div className="text-sm text-muted-foreground mr-4">${job.referralBonus ?? 0}</div>
+                          <div className="text-sm text-muted-foreground mr-4">₹{job.referralBonus ?? 0}</div>
                           <div>
                             <Button onClick={() => setSelectedJob(job)}>Refer</Button>
                           </div>
@@ -447,7 +469,7 @@ export function EmployeeDashboard({
                       <div key={j.id} className="flex items-center justify-between p-2 rounded bg-white/5">
                         <div className="flex-1 min-w-0">
                           <div className="font-medium truncate">{j.title}</div>
-                          <div className="text-sm text-muted-foreground truncate">${j.referralBonus ?? 0} bonus</div>
+                          <div className="text-sm text-muted-foreground truncate">₹{j.referralBonus ?? 0} bonus</div>
                         </div>
                         <div>
                           <Button size="sm" onClick={() => setSelectedJob(j)}>Refer</Button>
@@ -530,7 +552,7 @@ export function EmployeeDashboard({
                             <p className="text-xs text-muted-foreground">{new Date(earning.date).toLocaleDateString()}</p>
                           </div>
                           <div className="text-right">
-                            <div className="text-lg">${earning.amount}</div>
+                            <div className="text-lg">₹{earning.amount}</div>
                           </div>
                         </CardContent>
                       </Card>
@@ -595,6 +617,60 @@ export function EmployeeDashboard({
         </main>
 
         {/* Force password change dialog for first login */}
+        {/* Referral submit dialog - opens when a job is selected via "Refer" button */}
+        <Dialog open={!!selectedJob} onOpenChange={(open) => { if (!open) setSelectedJob(null); }}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>Refer Candidate</DialogTitle>
+              <DialogDescription>
+                Submit a referral for: {selectedJob ? selectedJob.title : ''}
+              </DialogDescription>
+            </DialogHeader>
+            <form onSubmit={handleReferralSubmit} className="space-y-4">
+              <div>
+                <Label htmlFor="candidateName">Candidate Name</Label>
+                <Input
+                  id="candidateName"
+                  value={referralForm.candidateName}
+                  onChange={(e) => setReferralForm({ ...referralForm, candidateName: e.target.value })}
+                  required
+                />
+              </div>
+              <div>
+                <Label htmlFor="currentCompany">Current Company</Label>
+                <Input
+                  id="currentCompany"
+                  value={referralForm.currentCompany}
+                  onChange={(e) => setReferralForm({ ...referralForm, currentCompany: e.target.value })}
+                />
+              </div>
+              <div>
+                <Label htmlFor="candidateEmail">Candidate Email</Label>
+                <Input
+                  id="candidateEmail"
+                  type="email"
+                  value={referralForm.candidateEmail}
+                  onChange={(e) => setReferralForm({ ...referralForm, candidateEmail: e.target.value })}
+                  required
+                />
+              </div>
+              <div>
+                <Label htmlFor="resume">Resume (PDF)</Label>
+                <Input
+                  id="resume"
+                  type="file"
+                  accept="application/pdf"
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => setReferralForm({ ...referralForm, resume: e.target.files && e.target.files[0] ? e.target.files[0] : null })}
+                  required
+                />
+              </div>
+              <div className="flex gap-2">
+                <Button type="submit">Submit Referral</Button>
+                <Button type="button" variant="outline" onClick={() => setSelectedJob(null)}>Cancel</Button>
+              </div>
+            </form>
+          </DialogContent>
+        </Dialog>
         <Dialog open={isPasswordDialogOpen} onOpenChange={setIsPasswordDialogOpen}>
           <DialogContent className="sm:max-w-md">
             <DialogHeader>

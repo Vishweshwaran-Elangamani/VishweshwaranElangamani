@@ -15,13 +15,28 @@ namespace ReferralManagement.Services
 
         public async Task SendEmailAsync(string to, string subject, string body)
         {
-            var smtp = new SmtpClient(_config["Smtp:Host"])
+            var host = _config["Smtp:Host"];
+            var portStr = _config["Smtp:Port"];
+            var user = _config["Smtp:User"];
+            var pass = _config["Smtp:Pass"];
+
+            if (string.IsNullOrWhiteSpace(host) || string.IsNullOrWhiteSpace(user) || string.IsNullOrWhiteSpace(pass))
+                throw new InvalidOperationException("SMTP configuration is missing (Smtp:Host/User/Pass)");
+
+            int port = 587;
+            if (!string.IsNullOrWhiteSpace(portStr) && !int.TryParse(portStr, out port))
             {
-                Port = int.Parse(_config["Smtp:Port"]),
-                Credentials = new NetworkCredential(_config["Smtp:User"], _config["Smtp:Pass"]),
+                port = 587;
+            }
+
+            using var smtp = new SmtpClient(host)
+            {
+                Port = port,
+                Credentials = new NetworkCredential(user, pass),
                 EnableSsl = true
             };
-            var mail = new MailMessage(_config["Smtp:User"], to, subject, body);
+
+            using var mail = new MailMessage(user, to ?? throw new ArgumentNullException(nameof(to)), subject ?? string.Empty, body ?? string.Empty);
             await smtp.SendMailAsync(mail);
         }
     }
