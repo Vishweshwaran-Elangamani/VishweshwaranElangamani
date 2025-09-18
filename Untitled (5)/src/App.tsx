@@ -11,7 +11,7 @@ type User = {
   id: number;
   name: string;
   email: string;
-  password: string;
+  password?: string;
   role: string;
   project: string;
   workplace: string;
@@ -172,7 +172,7 @@ export default function App() {
       }
     }, 2000);
     return () => clearInterval(interval);
-  }, []);
+  }, [currentUser]);
 
   const refreshJobs = async () => {
     try {
@@ -190,6 +190,32 @@ export default function App() {
     try {
       const data = await api.getUsers();
       setUsers(data);
+      // If we have a logged-in user, try to replace it with the full record from the server
+      try {
+        // Only use the in-memory `currentUser` when refreshing user details.
+        // Avoid reading from `localStorage` here to prevent re-establishing
+        // a logged-in session after the user explicitly logged out.
+        const stored = currentUser;
+        if (stored) {
+          // Prefer matching by id. Only fall back to email when the role matches
+          // to avoid accidentally replacing an employee with an HR user that
+          // shares the same email (or vice-versa).
+          let fullUser = (Array.isArray(data) && data.find((u: any) => u.id === stored.id)) || null;
+          if (!fullUser) {
+            const byEmail = (Array.isArray(data) && data.find((u: any) => u.email === stored.email)) || null;
+            if (byEmail && byEmail.role === stored.role) {
+              fullUser = byEmail;
+            }
+          }
+          if (fullUser) {
+            // Merge server data into stored user but keep the stored role
+            // to avoid role flips caused by server-side inconsistencies.
+            const merged = { ...fullUser, ...stored, role: stored.role ?? fullUser.role };
+            setCurrentUser(merged as any);
+            localStorage.setItem('currentUser', JSON.stringify(merged));
+          }
+        }
+      } catch {}
     } catch {}
   };
   const refreshReferralLimits = async () => {
@@ -233,7 +259,15 @@ export default function App() {
         <Login onLogin={async (email: string, password: string) => {
           try {
             const user = await api.login(email, password);
-            handleLogin(user);
+            // Try to fetch full user record (includes project, designation, workplace)
+            try {
+              const usersList = await api.getUsers();
+              const fullUser = (Array.isArray(usersList) && usersList.find((u: any) => u.id === user.id || u.email === user.email)) || user;
+              handleLogin(fullUser);
+            } catch {
+              // If fetching users fails, fall back to the returned user
+              handleLogin(user);
+            }
           } catch {
             toast.error('Invalid email or password');
           }
@@ -247,7 +281,7 @@ export default function App() {
     <div className="min-h-screen bg-background">
   {currentUser.role === 'Admin' && (
         <AdminDashboard 
-          user={currentUser} 
+          user={currentUser as any} 
           data={{ users, jobs, referrals, referralLimits }}
           updateData={updated => {
             if (updated.users) setUsers(updated.users);
@@ -260,7 +294,7 @@ export default function App() {
       )}
       {currentUser.role === 'Employee' && (
         <EmployeeDashboard 
-          user={currentUser} 
+          user={currentUser as any} 
           data={{
             users: users || [],
             jobs: jobs || [],
@@ -269,15 +303,15 @@ export default function App() {
             earnings: earnings || []
           }}
           updateData={() => {}}
-          updateCurrentUser={onUserUpdate}
+          updateCurrentUser={onUserUpdate as any}
           onLogout={handleLogout}
         />
       )}
       {currentUser.role === 'HR' && (
         <HRDashboard 
-          user={currentUser}
+          user={currentUser as any}
           onLogout={handleLogout}
-          onUserUpdate={onUserUpdate}
+          onUserUpdate={onUserUpdate as any}
           jobs={jobs}
           setJobs={setJobs}
           referrals={referrals}

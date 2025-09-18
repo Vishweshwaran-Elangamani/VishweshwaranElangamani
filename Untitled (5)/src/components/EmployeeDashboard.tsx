@@ -287,17 +287,17 @@ export function EmployeeDashboard({
 
   return (
     <SidebarProvider>
-      <div className="flex min-h-screen">
-        <Sidebar>
+      <div className="app-container">
+        <Sidebar className="accent-bg">
           <SidebarHeader className="p-4">
             <h2>Employee Portal</h2>
-            <p className="text-sm text-muted-foreground">{/* show resolved user */}{currentUser?.name}</p>
+            <p className="text-xl md:text-2xl font-semibold text-muted-foreground">{currentUser?.name}</p>
           </SidebarHeader>
           <SidebarContent>
             <SidebarMenu>
               {sidebarItems.map(item => (
                 <SidebarMenuItem key={item.id}>
-                  <SidebarMenuButton 
+                  <SidebarMenuButton
                     onClick={() => setActiveView(item.id)}
                     isActive={activeView === item.id}
                   >
@@ -316,116 +316,53 @@ export function EmployeeDashboard({
           </SidebarFooter>
         </Sidebar>
 
-        <main className="flex-1">
-          <header className="border-b bg-card p-4">
-            <div className="flex items-center gap-2">
+        <main className="dashboard-main">
+          <header className="p-4 rounded-lg muted-text">
+            <div className="flex items-center gap-4">
               <SidebarTrigger />
-              <h1>{sidebarItems.find(item => item.id === activeView)?.label}</h1>
+              <div className="page-title-badge">
+                <div className="page-title-icon"><FileText className="h-5 w-5" /></div>
+                <div className="page-title-text">
+                  <div className="page-title-main">Employee Dashboard</div>
+                  <div className="page-title-sub">Your referrals & earnings</div>
+                </div>
+                <div className={`page-title-chip muted`}>
+                  <div className="chip-label">Welcome back</div>
+                </div>
+              </div>
+              <div className="ml-auto flex items-center gap-4">
+                <div className="greeting-badge">
+                  <div className="greeting-avatar">{getInitials(currentUser?.name)}</div>
+                  <div className="greeting-text">
+                    <div className="greeting-line">Welcome, <span className="greeting-name">{currentUser?.name}</span></div>
+                    <div className="greeting-sub">Have a productive day!</div>
+                  </div>
+                </div>
+              </div>
             </div>
           </header>
 
-          <div className="p-6">
-            {/* Hero + stats to engage the UI even when specific sections are sparse */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
-              <Card className="flex items-center gap-4 p-4 md:col-span-1">
-                <div className="h-16 w-16 rounded-full bg-primary text-white flex items-center justify-center text-xl font-bold">
-                  {getInitials(currentUser?.name)}
-                </div>
-                <div>
-                  <h3 className="text-lg font-semibold">{currentUser?.name}</h3>
-                  <p className="text-sm text-muted-foreground">
-                    {currentUser?.role} {currentUser?.designation ? `• ${currentUser.designation}` : ''}
-                  </p>
-                  <p className="text-sm text-muted-foreground">
-                    {currentUser?.project ?? 'No project'} — {currentUser?.workplace ?? 'No workplace'}
-                  </p>
-                  <p className="text-sm text-muted-foreground">{currentUser?.email}</p>
-                </div>
-              </Card>
-
-              <div className="md:col-span-2 grid grid-cols-3 gap-4">
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Referrals</CardTitle>
-                    <CardDescription>Submitted</CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="text-2xl font-bold">{userReferrals.length}</div>
-                  </CardContent>
-                </Card>
-
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Confirmed</CardTitle>
-                    <CardDescription>Verified hires</CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="text-2xl font-bold">{confirmedCount}</div>
-                  </CardContent>
-                </Card>
-
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Earnings</CardTitle>
-                    <CardDescription>Referral payouts</CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="text-2xl font-bold">${totalEarnings}</div>
-                  </CardContent>
-                </Card>
-              </div>
+          <div className="dashboard-grid cards-scroll">
+            <div className="metric-widget">
+              <div className="metric-value">{userReferrals.length}</div>
+              <div className="metric-label">Your Referrals</div>
+            </div>
+            <div className="metric-widget">
+              <div className="metric-value">{confirmedCount}</div>
+              <div className="metric-label">Confirmed</div>
+            </div>
+            <div className="metric-widget">
+              <div className="metric-value">${totalEarnings}</div>
+              <div className="metric-label">Earnings</div>
             </div>
 
-            {/* Two-column area: Recent activity + Popular jobs */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Recent Activity</CardTitle>
-                  <CardDescription>Latest referrals and status</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-3">
-                  {recentActivity.length > 0 ? recentActivity.map(r => (
-                    <div key={r.id} className="flex items-center justify-between">
-                      <div>
-                        <div className="font-medium">{r.candidateName}</div>
-                        <div className="text-sm text-muted-foreground">{r.currentCompany} — { (data.jobs as Job[]).find(j => j.id === r.jobId)?.title ?? 'Job' }</div>
-                      </div>
-                      <div className="text-sm">
-                        <Badge className={getStatusColor(r.status)}>{r.status}</Badge>
-                      </div>
-                    </div>
-                  )) : (
-                    <p className="text-sm text-muted-foreground">No recent activity. Submit referrals to get started.</p>
-                  )}
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardHeader>
-                  <CardTitle>Popular Jobs</CardTitle>
-                  <CardDescription>Quick apply / refer</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-3">
-                  {recentJobs.length > 0 ? recentJobs.map(j => (
-                    <div key={j.id} className="flex items-center justify-between">
-                      <div>
-                        <div className="font-medium">{j.title}</div>
-                        <div className="text-sm text-muted-foreground">${j.referralBonus ?? 0} bonus</div>
-                      </div>
-                      <div>
-                        <Button size="sm" onClick={() => setSelectedJob(j)}>Refer</Button>
-                      </div>
-                    </div>
-                  )) : (
-                    <p className="text-sm text-muted-foreground">No jobs available right now.</p>
-                  )}
-                </CardContent>
-              </Card>
+            <div className="metric-widget inspire col-span-3">
+              Keep referring great candidates — help the team grow.
             </div>
 
-            {/* existing per-view content continues below */}
+            {/* Profile card */}
             {activeView === 'profile' && (
-              <Card>
+              <Card className="profile-card col-span-3">
                 <CardHeader>
                   <CardTitle>Profile Information</CardTitle>
                 </CardHeader>
@@ -453,102 +390,80 @@ export function EmployeeDashboard({
                     </div>
                     <div>
                       <Label>Email</Label>
-                      <p>{currentUser?.email}</p>
+                      <p className="break-words">{currentUser?.email}</p>
                     </div>
                   </div>
                 </CardContent>
               </Card>
             )}
 
-            {activeView === 'jobs' && (
-              <div className="space-y-6">
-                <div className="grid gap-6">
-                    {data.jobs.map((job: Job) => (
-                    <Card key={job.id}>
-                      <CardHeader>
-                      <CardTitle>{job.title}</CardTitle>
-                      <CardDescription>Referral Bonus: ${job.referralBonus}</CardDescription>
-                      </CardHeader>
-                      <CardContent>
-                      <p className="mb-4">{job.description}</p>
-                      <Button onClick={() => setSelectedJob(job)}>
-                        Refer Candidate
-                      </Button>
-                      </CardContent>
-                    </Card>
-                    ))}
-                  {data.jobs.length === 0 && (
-                    <Card>
-                      <CardContent className="text-center py-8">
-                        <p className="text-muted-foreground">No jobs available at the moment.</p>
-                      </CardContent>
-                    </Card>
-                  )}
-                </div>
-
-                {selectedJob && (
-                  <Dialog open={!!selectedJob} onOpenChange={() => setSelectedJob(null)}>
-                    <DialogContent>
-                      <DialogHeader>
-                        <DialogTitle>Refer Candidate for {selectedJob.title}</DialogTitle>
-                        <DialogDescription>
-                          Referral limit: {userReferrals.length}/{userLimit}
-                        </DialogDescription>
-                      </DialogHeader>
-                      <form onSubmit={handleReferralSubmit} className="space-y-4">
-                        <div>
-                          <Label htmlFor="candidateName">Candidate's Name</Label>
-                          <Input
-                            id="candidateName"
-                            value={referralForm.candidateName}
-                            onChange={(e) => setReferralForm({...referralForm, candidateName: e.target.value})}
-                            required
-                          />
-                        </div>
-                        <div>
-                          <Label htmlFor="currentCompany">Current Company</Label>
-                          <Input
-                            id="currentCompany"
-                            value={referralForm.currentCompany}
-                            onChange={(e) => setReferralForm({...referralForm, currentCompany: e.target.value})}
-                            required
-                          />
-                        </div>
-                        <div>
-                          <Label htmlFor="candidateEmail">Candidate Email</Label>
-                          <Input
-                            id="candidateEmail"
-                            type="email"
-                            value={referralForm.candidateEmail}
-                            onChange={(e) => setReferralForm({...referralForm, candidateEmail: e.target.value})}
-                            required
-                          />
-                        </div>
-                        <div>
-                          <Label htmlFor="resume">Resume (PDF)</Label>
-                          <div className="flex items-center gap-2">
-                            <Input
-                              id="resume"
-                              type="file"
-                              accept=".pdf"
-                              onChange={(e) => setReferralForm({...referralForm, resume: e.target.files ? e.target.files[0] : null})}
-                              required
-                            />
-                            <Upload className="h-4 w-4 text-muted-foreground" />
+            {/* Jobs + Recent Activity area */}
+            {(activeView === 'jobs' || activeView === 'status') && (
+              <div className="col-span-3 grid grid-cols-1 md:grid-cols-2 gap-6">
+                <Card>
+                  <CardHeader>
+                    <CardTitle>{activeView === 'jobs' ? 'Jobs' : 'Recent Activity'}</CardTitle>
+                    <CardDescription>{activeView === 'jobs' ? 'Available positions' : 'Latest referrals and status'}</CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-3">
+                    {activeView === 'jobs' ? (
+                      data.jobs.map((job: Job) => (
+                        <div key={job.id} className="flex items-center justify-between p-2 rounded bg-card">
+                          <div className="flex-1 min-w-0">
+                            <div className="font-medium truncate">{job.title}</div>
+                            <div className="text-sm text-muted-foreground truncate">{job.description}</div>
+                          </div>
+                          <div className="text-sm text-muted-foreground mr-4">${job.referralBonus ?? 0}</div>
+                          <div>
+                            <Button onClick={() => setSelectedJob(job)}>Refer</Button>
                           </div>
                         </div>
-                        <Button type="submit" className="w-full" disabled={userReferrals.length >= userLimit}>
-                          Submit Referral
-                        </Button>
-                      </form>
-                    </DialogContent>
-                  </Dialog>
-                )}
+                      ))
+                    ) : (
+                      recentActivity.length > 0 ? recentActivity.map(r => (
+                        <div key={r.id} className="flex items-center justify-between">
+                          <div>
+                            <div className="font-medium">{r.candidateName}</div>
+                            <div className="text-sm text-muted-foreground">{r.currentCompany} — { (data.jobs as Job[]).find(j => j.id === r.jobId)?.title ?? 'Job' }</div>
+                          </div>
+                          <div className="text-sm">
+                            <Badge className={getStatusColor(r.status)}>{r.status}</Badge>
+                          </div>
+                        </div>
+                      )) : (
+                        <p className="text-sm text-muted-foreground">No recent activity. Submit referrals to get started.</p>
+                      )
+                    )}
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Popular Jobs</CardTitle>
+                    <CardDescription>Quick apply / refer</CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-2">
+                    {recentJobs.length > 0 ? recentJobs.map(j => (
+                      <div key={j.id} className="flex items-center justify-between p-2 rounded bg-white/5">
+                        <div className="flex-1 min-w-0">
+                          <div className="font-medium truncate">{j.title}</div>
+                          <div className="text-sm text-muted-foreground truncate">${j.referralBonus ?? 0} bonus</div>
+                        </div>
+                        <div>
+                          <Button size="sm" onClick={() => setSelectedJob(j)}>Refer</Button>
+                        </div>
+                      </div>
+                    )) : (
+                      <p className="text-sm text-muted-foreground">No jobs available right now.</p>
+                    )}
+                  </CardContent>
+                </Card>
               </div>
             )}
 
+            {/* Status / Earnings / Password */}
             {activeView === 'status' && (
-              <div className="space-y-4">
+              <div className="col-span-3 space-y-4">
                 {userReferrals.map(referral => {
                   const job: Job | undefined = (data.jobs as Job[]).find((j: Job) => j.id === referral.jobId);
                   return (
@@ -591,7 +506,7 @@ export function EmployeeDashboard({
             )}
 
             {activeView === 'earnings' && (
-              <div className="space-y-6">
+              <div className="col-span-3 space-y-6">
                 <Card>
                   <CardHeader>
                     <CardTitle>Total Earnings</CardTitle>
@@ -633,7 +548,7 @@ export function EmployeeDashboard({
             )}
 
             {activeView === 'password' && (
-              <Card>
+              <Card className="col-span-3">
                 <CardHeader>
                   <CardTitle>Change Password</CardTitle>
                   <CardDescription>Update your account password</CardDescription>
@@ -675,6 +590,7 @@ export function EmployeeDashboard({
                 </CardContent>
               </Card>
             )}
+
           </div>
         </main>
 

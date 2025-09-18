@@ -163,6 +163,18 @@ export function HRDashboard({ user, onLogout, onUserUpdate, jobs, setJobs, refer
     }
   };
 
+  // compute interviews scheduled for today
+  const today = new Date();
+  const isSameDay = (dateStr?: string) => {
+    if (!dateStr) return false;
+    const d = new Date(dateStr);
+    return d.getFullYear() === today.getFullYear() && d.getMonth() === today.getMonth() && d.getDate() === today.getDate();
+  };
+  const interviewsToday = (referrals || []).filter((r: any) => {
+    const status = (r.status || '').toString().toLowerCase();
+    return status === 'interview scheduled' && r.interviewDateTime && isSameDay(r.interviewDateTime);
+  }).length;
+
   const handleSetLimit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const employee = employees.find((e: any) => e.id === parseInt(limitForm.employeeId));
@@ -252,12 +264,12 @@ export function HRDashboard({ user, onLogout, onUserUpdate, jobs, setJobs, refer
 
   return (
     <SidebarProvider>
-      <div className="flex min-h-screen">
+      <div className="app-container">
         {/* Sidebar */}
-        <Sidebar>
+        <Sidebar className="accent-bg">
           <SidebarHeader className="p-4">
             <h2>HR Portal</h2>
-            <p className="text-sm text-muted-foreground">{user.name}</p>
+            <p className="text-xl md:text-2xl font-semibold text-muted-foreground">{user.name}</p>
           </SidebarHeader>
           <SidebarContent>
             <SidebarMenu>
@@ -288,22 +300,62 @@ export function HRDashboard({ user, onLogout, onUserUpdate, jobs, setJobs, refer
         </Sidebar>
 
         {/* Main */}
-        <main className="flex-1">
-          <header className="border-b bg-card p-4">
-            <div className="flex items-center gap-2">
+        <main className="dashboard-main">
+          <header className="p-4 rounded-lg muted-text">
+            <div className="flex items-center gap-4">
               <SidebarTrigger />
-              <h1>
-                {["Profile", "Add Job", "Referral Forms", "Set Limits"][
-                  ["profile", "jobs", "referrals", "limits"].indexOf(activeView)
-                ]}
-              </h1>
+              <div className="page-title-badge">
+                <div className="page-title-icon"><FileText className="h-5 w-5" /></div>
+                <div className="page-title-text">
+                  <div className="page-title-main">HR Dashboard</div>
+                  <div className="page-title-sub">People & Referrals Overview</div>
+                </div>
+                <div
+                  className={`page-title-chip ${interviewsToday > 0 ? 'pulse' : 'muted'}`}
+                  title={interviewsToday > 0 ? `${interviewsToday} interview${interviewsToday === 1 ? '' : 's'} today` : 'No interviews scheduled for today'}
+                >
+                  {interviewsToday > 0 ? (
+                    <>
+                      <div className="chip-count">{interviewsToday}</div>
+                      <div className="chip-label">{interviewsToday === 1 ? 'interview today' : 'interviews today'}</div>
+                    </>
+                  ) : (
+                    <div className="chip-label">No interviews today</div>
+                  )}
+                </div>
+              </div>
+              <div className="ml-auto flex items-center gap-4">
+                <div className="greeting-badge">
+                  <div className="greeting-avatar">{(user.name || '').split(' ').map((n:string)=>n[0]).slice(0,2).join('').toUpperCase()}</div>
+                  <div className="greeting-text">
+                    <div className="greeting-line">Welcome, <span className="greeting-name">{user.name}</span></div>
+                    <div className="greeting-sub">Have a productive day!</div>
+                  </div>
+                </div>
+              </div>
             </div>
           </header>
 
-          <div className="p-6">
+          <div className="dashboard-grid cards-scroll">
+            {/* Metrics Row */}
+            <div className="metric-widget">
+              <div className="metric-value">{referrals.length}</div>
+              <div className="metric-label">Total Referrals</div>
+            </div>
+            <div className="metric-widget">
+              <div className="metric-value">{referrals.filter((r:any)=>r.status === 'Interview Scheduled').length}</div>
+              <div className="metric-label">Interviews Scheduled</div>
+            </div>
+            <div className="metric-widget">
+              <div className="metric-value">{referrals.filter((r:any)=>r.status === 'Confirmed').length}</div>
+              <div className="metric-label">Confirmed Hires</div>
+            </div>
+            <div className="metric-widget inspire col-span-3">
+              Hire the best. Celebrate the wins. Inspire someone today.
+            </div>
             {/* Profile */}
             {activeView === "profile" && (
-              <Card>
+              <Card className="profile-card col-span-3">
                 <CardHeader>
                   <CardTitle>Profile Information</CardTitle>
                 </CardHeader>
@@ -314,7 +366,7 @@ export function HRDashboard({ user, onLogout, onUserUpdate, jobs, setJobs, refer
                     <div><Label>Project</Label><p>{user.project}</p></div>
                     <div><Label>Place of Work</Label><p>{user.workplace}</p></div>
                     <div><Label>Designation</Label><p>{user.designation}</p></div>
-                    <div><Label>Email</Label><p>{user.email}</p></div>
+                    <div><Label>Email</Label><p className="break-words">{user.email}</p></div>
                   </div>
                   <Button onClick={() => setActiveView("password")}>Change Password</Button>
                 </CardContent>
@@ -323,8 +375,8 @@ export function HRDashboard({ user, onLogout, onUserUpdate, jobs, setJobs, refer
 
             {/* Jobs */}
             {activeView === "jobs" && (
-              <div className="space-y-8">
-                <Card>
+              <div className="space-y-4">
+                <Card className="card-fill">
                   <CardHeader>
                     <CardTitle>Add New Job</CardTitle>
                     <CardDescription>Post a new job opening for employee referrals</CardDescription>
@@ -364,39 +416,43 @@ export function HRDashboard({ user, onLogout, onUserUpdate, jobs, setJobs, refer
                     </form>
                   </CardContent>
                 </Card>
-                <Card>
+                <Card className="card-fill">
                   <CardHeader>
                     <CardTitle>All Jobs</CardTitle>
                   </CardHeader>
-                  <CardContent>
-                    <div className="space-y-4">
-                      {jobs.length === 0 && <p className="text-muted-foreground">No jobs posted yet.</p>}
-                      {jobs.map((job) => (
-                        <div key={job.id} className="flex items-center justify-between border p-3 rounded">
-                          <div>
-                            <div className="font-semibold">{job.title}</div>
-                            <div className="text-sm text-muted-foreground">{job.description}</div>
-                            <div className="text-xs text-muted-foreground">Bonus: ${job.referralBonus}</div>
+                  <CardContent className="flex-1">
+                    <div className="space-y-2">
+                      {jobs.length === 0 && <p className="muted-text">No jobs posted yet.</p>}
+                      <div className="space-y-2">
+                        {jobs.map((job) => (
+                          <div key={job.id} className="flex items-center justify-between p-2 rounded bg-white/5 gap-4">
+                            <div className="flex-1 min-w-0">
+                              <div className="font-semibold truncate">{job.title}</div>
+                              <div className="text-sm muted-text truncate">{job.description}</div>
+                            </div>
+                            <div className="text-sm muted-text mr-4">Bonus: ${job.referralBonus}</div>
+                            <div>
+                              <Button
+                                variant="destructive"
+                                size="sm"
+                                onClick={async () => {
+                                  if (window.confirm('Are you sure you want to delete this job?')) {
+                                    try {
+                                      await api.deleteJob(job.id);
+                                      toast.success('Job deleted successfully');
+                                      refreshJobs();
+                                    } catch {
+                                      toast.error('Failed to delete job');
+                                    }
+                                  }
+                                }}
+                              >
+                                Delete
+                              </Button>
+                            </div>
                           </div>
-                          <Button
-                            variant="destructive"
-                            size="sm"
-                            onClick={async () => {
-                              if (window.confirm('Are you sure you want to delete this job?')) {
-                                try {
-                                  await api.deleteJob(job.id);
-                                  toast.success('Job deleted successfully');
-                                  refreshJobs();
-                                } catch {
-                                  toast.error('Failed to delete job');
-                                }
-                              }
-                            }}
-                          >
-                            Delete
-                          </Button>
-                        </div>
-                      ))}
+                        ))}
+                      </div>
                     </div>
                   </CardContent>
                 </Card>
@@ -405,95 +461,55 @@ export function HRDashboard({ user, onLogout, onUserUpdate, jobs, setJobs, refer
 
             {/* Referrals */}
             {activeView === "referrals" && (
-              <div className="space-y-6">
-                <div className="flex items-center gap-4">
-                  <div className="relative flex-1">
-                    <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                    <Input
-                      placeholder="Search by employee name..."
-                      value={searchTerm}
-                      onChange={(e) => setSearchTerm(e.target.value)}
-                      className="pl-10"
-                    />
+              <Card key="referrals" className="col-span-2 card-fill">
+                <CardHeader>
+                  <div className="flex items-center justify-between">
+                    <CardTitle>Referrals</CardTitle>
+                    <div className="flex items-center gap-2">
+                      <div className="relative">
+                        <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                        <Input
+                          placeholder="Search by employee name..."
+                          value={searchTerm}
+                          onChange={(e) => setSearchTerm(e.target.value)}
+                          className="pl-10 w-96"
+                        />
+                      </div>
+                    </div>
                   </div>
-                </div>
-                <div className="space-y-4">
-                  {filteredReferrals.map((referral: any) => {
-                    const employee = users.find((e: any) => e.id === referral.employeeId);
-                    const job = jobs.find((j: any) => j.id === referral.jobId);
-                    return (
-                      <Card key={referral.id}>
-                        <CardHeader>
-                          <div className="flex items-center justify-between">
-                            <CardTitle>{referral.candidateName}</CardTitle>
-                            <Badge className={getStatusColor(referral.status)}>
-                              {referral.status || "Pending"}
-                            </Badge>
+                  <CardDescription className="muted-text">Manage referrals and schedule interviews</CardDescription>
+                </CardHeader>
+                <CardContent className="flex-1 overflow-auto">
+                  <div className="grid gap-3">
+                    {filteredReferrals.length === 0 && (
+                      <div className="text-center py-8 muted-text">{searchTerm ? "No referrals found matching your search." : "No referrals received yet."}</div>
+                    )}
+                    {filteredReferrals.map((referral: any) => {
+                      const employee = users.find((e: any) => e.id === referral.employeeId);
+                      const job = jobs.find((j: any) => j.id === referral.jobId);
+                      return (
+                        <div key={referral.id} className="p-4 rounded-lg bg-white/6 flex items-center justify-between">
+                          <div>
+                            <div className="text-lg font-semibold">{referral.candidateName}</div>
+                            <div className="text-sm muted-text">Referred by {employee?.name} • {job?.title}</div>
+                            <div className="mt-2 text-sm">
+                              <span className="mr-4"><strong>Company:</strong> {referral.currentCompany}</span>
+                              <span className="mr-4"><strong>Email:</strong> {referral.candidateEmail}</span>
+                              {referral.interviewDateTime && (
+                                <span className="mr-4"><strong>Interview:</strong> {new Date(referral.interviewDateTime).toLocaleString()}</span>
+                              )}
+                            </div>
                           </div>
-                          <CardDescription>
-                            Referred by {employee?.name} for {job?.title}
-                          </CardDescription>
-                        </CardHeader>
-                        <CardContent>
-                          <div className="space-y-2">
-                            <p><strong>Company:</strong> {referral.currentCompany}</p>
-                            <p><strong>Email:</strong> {referral.candidateEmail}</p>
-                            <p><strong>Resume:</strong> {referral.resumePdf || referral.resume}</p>
-                            {referral.resumePdf && (
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => {
-                                  fetch(`http://localhost:5019/api/employee/referral-pdf/${referral.id}`)
-                                    .then(res => res.blob())
-                                    .then(blob => {
-                                      const url = window.URL.createObjectURL(blob);
-                                      const a = document.createElement('a');
-                                      a.href = url;
-                                      a.download = referral.resumePdf || 'resume.pdf';
-                                      document.body.appendChild(a);
-                                      a.click();
-                                      a.remove();
-                                    });
-                                }}
-                              >Download PDF</Button>
-                            )}
-                            {referral.interviewDateTime && (
-                              <p><strong>Interview:</strong> {new Date(referral.interviewDateTime).toLocaleString()}</p>
-                            )}
-                            <p><strong>Submitted:</strong> {
-                              (() => {
-                                const d = new Date(referral.submittedAt);
-                                return isNaN(d.getTime()) ? "N/A" : d.toLocaleDateString();
-                              })()
-                            }</p>
+                          <div className="flex items-center gap-3">
+                            <Badge className={getStatusColor(referral.status)}>{referral.status || "Pending"}</Badge>
+                            <Button size="sm" onClick={() => setSelectedReferral(referral)} disabled={referral.status === "confirmed"}>Manage Status</Button>
                           </div>
-                          <div className="flex gap-2 mt-4">
-                            <Button
-                              size="sm"
-                              onClick={() => setSelectedReferral(referral)}
-                              disabled={referral.status === "confirmed"}
-                            >
-                              Manage Status
-                            </Button>
-                          </div>
-                        </CardContent>
-                      </Card>
-                    );
-                  })}
-                  {filteredReferrals.length === 0 && (
-                    <Card>
-                      <CardContent className="text-center py-8">
-                        <p className="text-muted-foreground">
-                          {searchTerm
-                            ? "No referrals found matching your search."
-                            : "No referrals received yet."}
-                        </p>
-                      </CardContent>
-                    </Card>
-                  )}
-                </div>
-              </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </CardContent>
+              </Card>
             )}
 
             {/* Referral Status Dialog */}
@@ -569,12 +585,12 @@ export function HRDashboard({ user, onLogout, onUserUpdate, jobs, setJobs, refer
 
             {/* Limits */}
             {activeView === "limits" && (
-              <Card>
+              <Card className="card-fill">
                 <CardHeader>
                   <CardTitle>Set Employee Referral Limits</CardTitle>
-                  <CardDescription>Manage how many referrals each employee can make</CardDescription>
+                  <CardDescription className="muted-text">Manage how many referrals each employee can make</CardDescription>
                 </CardHeader>
-                <CardContent className="space-y-6">
+                <CardContent className="flex-1">
                   <form onSubmit={handleSetLimit} className="space-y-4">
                     <div>
                       <Label htmlFor="employee">Employee</Label>
@@ -609,35 +625,31 @@ export function HRDashboard({ user, onLogout, onUserUpdate, jobs, setJobs, refer
                     <Button type="submit">Set Limit</Button>
                   </form>
 
-                  <div className="space-y-4">
+                  <div className="space-y-4 mt-6">
                     <h3>Current Limits</h3>
-                    {users
-                      .filter((u: any) => u.role === "Employee")
-                      .map((emp: any) => {
-                        // Always use backend value, never fallback to 5 if set
-                        const currentLimit = referralLimits[emp.id] ?? 5;
-                        const usedCount = referrals.filter((r: any) => r.employeeId === emp.id).length;
-                        return (
-                          <div
-                            key={emp.id}
-                            className="flex items-center justify-between p-3 border rounded-lg"
-                          >
-                            <div>
-                              <h4>{emp.name}</h4>
-                              <p className="text-sm text-muted-foreground">{emp.designation}</p>
+                    <div className="grid gap-2">
+                      {users
+                        .filter((u: any) => u.role === "Employee")
+                        .map((emp: any) => {
+                          const currentLimit = referralLimits[emp.id] ?? 5;
+                          const usedCount = referrals.filter((r: any) => r.employeeId === emp.id).length;
+                          return (
+                            <div key={emp.id} className="flex items-center justify-between p-3 rounded-lg bg-white/6">
+                              <div>
+                                <h4 className="font-semibold">{emp.name}</h4>
+                                <p className="text-sm muted-text">{emp.designation}</p>
+                              </div>
+                              <div className="text-right">
+                                <p className="font-medium">{usedCount}/{currentLimit} referrals</p>
+                                <p className="text-xs muted-text">{currentLimit - usedCount} remaining</p>
+                              </div>
                             </div>
-                            <div className="text-right">
-                              <p>{usedCount}/{currentLimit} referrals</p>
-                              <p className="text-xs text-muted-foreground">
-                                {currentLimit - usedCount} remaining
-                              </p>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    {users.filter((u: any) => u.role === "Employee").length === 0 && (
-                      <p className="text-muted-foreground">No employees found.</p>
-                    )}
+                          );
+                        })}
+                      {users.filter((u: any) => u.role === "Employee").length === 0 && (
+                        <p className="muted-text">No employees found.</p>
+                      )}
+                    </div>
                   </div>
                 </CardContent>
               </Card>

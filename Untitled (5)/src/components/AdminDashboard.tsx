@@ -213,8 +213,8 @@ export function AdminDashboard({ user, data, updateData, onLogout }: AdminDashbo
       <main className="p-6">
         <div className="max-w-4xl mx-auto space-y-6">
           <div>
-            <h2>Welcome, {user.name}</h2>
-            <p className="text-muted-foreground">Manage users and system administration</p>
+            <h2 className="text-2xl md:text-3xl font-bold">Welcome, {user.name}</h2>
+            <p className="text-muted-foreground text-lg">Manage users and system administration</p>
           </div>
 
           {/* Stats Cards */}
